@@ -23,11 +23,33 @@
 const c = document.getElementById("jogo");
 const ctx = c.getContext("2d");
 const teclas = {};
-let estado = "inicio";
+let estado = "menu";
 let recorde = 0;
+let lideres = [];
 let x, pontos, vidas, itens, tempoItem, anterior = 0;
+let chefeAtivo = false, meteorosChefe = [], tempoAtaqueChefe = 0;
+const planetasChefes = [
+  {nome:"Mercúrio", icone:"☿", ceu:"#332c2a", solo:"#8b8179", detalhe:"#c4b8a8"},
+  {nome:"Marte", icone:"♂", ceu:"#54251c", solo:"#b64b2e", detalhe:"#e18a55"},
+  {nome:"Vênus", icone:"♀", ceu:"#8c5a27", solo:"#d69a4b", detalhe:"#f2d18b"},
+  {nome:"Terra", icone:"🌍", ceu:"#102d56", solo:"#286b48", detalhe:"#58a6d5"},
+  {nome:"Netuno", icone:"♆", ceu:"#092c72", solo:"#174dc4", detalhe:"#65b7ff"},
+  {nome:"Urano", icone:"♅", ceu:"#286d83", solo:"#6bbbc7", detalhe:"#c0f4ed"},
+  {nome:"Saturno", icone:"♄", ceu:"#76512d", solo:"#c5a36a", detalhe:"#ead6a0"},
+  {nome:"Júpiter", icone:"♃", ceu:"#69402b", solo:"#b87950", detalhe:"#e8bd91"},
+  {nome:"Sol", icone:"☀", ceu:"#4b1607", solo:"#f06a18", detalhe:"#ffd65a"}
+];
+let chefeHP = 100, chefeHPMax = 100, nivelChefe = 0, proximoChefe = 30;
+let chefeAtual = planetasChefes[0], introChefe = 0;
+let tirosJogador = [], tempoTiro = 0, chefeDerrotado = false;
+let paginaLideres = 0;
 
-try { recorde = Number(localStorage.getItem("recorde")) || 0; } catch (e) {}
+try {
+  recorde = Number(localStorage.getItem("recorde")) || 0;
+  lideres = JSON.parse(localStorage.getItem("lideres") || "[]");
+  if (!Array.isArray(lideres)) lideres = [];
+  lideres = lideres.map(v => typeof v === "number" ? {nome: "Jogador", pontos: v} : v).filter(v => v && typeof v.pontos === "number");
+} catch (e) { lideres = []; }
 
 function iniciar() {
   x = c.width / 2;
@@ -35,18 +57,55 @@ function iniciar() {
   vidas = 3;
   itens = [];
   tempoItem = 0;
+  chefeAtivo = false;
+  meteorosChefe = [];
+  tempoAtaqueChefe = 0;
+  chefeHP = 100; chefeHPMax = 100; nivelChefe = 0; proximoChefe = 30;
+  chefeAtual = planetasChefes[0]; introChefe = 0;
+  tirosJogador = []; tempoTiro = 0; chefeDerrotado = false;
   estado = "jogando";
 }
 
 function fim() {
   estado = "fim";
   recorde = Math.max(recorde, pontos);
-  try { localStorage.setItem("recorde", recorde); } catch (e) {}
+  try {
+    localStorage.setItem("recorde", recorde);
+    const nomeDigitado = prompt("Digite seu nome para a tabela de líderes:", "Jogador");
+    const nome = (nomeDigitado || "Jogador").trim().slice(0, 18) || "Jogador";
+    lideres.push({nome, pontos});
+    lideres.sort((a, b) => b.pontos - a.pontos);
+    lideres = lideres.slice(0, 100);
+    localStorage.setItem("lideres", JSON.stringify(lideres));
+  } catch (e) {}
 }
 
 function atualizar(dt) {
-  if (teclas.ArrowLeft || teclas.a) x -= 380 * dt;
-  if (teclas.ArrowRight || teclas.d) x += 380 * dt;
+  if (!chefeAtivo && pontos >= proximoChefe) {
+    chefeAtivo = true;
+    chefeDerrotado = false;
+    chefeAtual = planetasChefes[Math.min(nivelChefe, planetasChefes.length - 1)];
+    chefeHPMax = 100 + nivelChefe * 50;
+    chefeHP = chefeHPMax;
+    nivelChefe++;
+    proximoChefe += 30;
+    introChefe = 2.4; // animação de chegada e aceleração da nave
+    // Durante a batalha, ficam apenas os itens que causam dano.
+    itens = itens.filter(i => i.bomba);
+    tempoAtaqueChefe = 0.6;
+  }
+
+  if ((teclas.z || teclas[" "] || teclas.x) && chefeAtivo && !chefeDerrotado && tempoTiro <= 0) {
+    const tipos = ["🔥", "💎", "☄️", "⚡"];
+    tirosJogador.push({x, y: 525, tipo: tipos[Math.floor(Math.random() * tipos.length)], v: 390});
+    tempoTiro = 0.28;
+  }
+  tempoTiro = Math.max(0, tempoTiro - dt);
+  introChefe = Math.max(0, introChefe - dt);
+  const velocidadeNave = introChefe > 0 ? 760 : 380;
+
+  if (teclas.ArrowLeft || teclas.a) x -= velocidadeNave * dt;
+  if (teclas.ArrowRight || teclas.d) x += velocidadeNave * dt;
   x = Math.max(35, Math.min(c.width - 35, x));
 
   tempoItem -= dt;
@@ -54,7 +113,8 @@ function atualizar(dt) {
     itens.push({
       x: 20 + Math.random() * (c.width - 40),
       y: -20,
-      bomba: Math.random() < 0.28,
+      bomba: chefeAtivo ? true : Math.random() < 0.28,
+      arcoiris: !chefeAtivo && Math.random() < 0.09,
       v: 150 + pontos * 4 + Math.random() * 60
     });
     tempoItem = Math.max(0.35, 0.9 - pontos * 0.012);
@@ -65,13 +125,49 @@ function atualizar(dt) {
     if (i.y > 535 && i.y < 575 && Math.abs(i.x - x) < 42) {
       i.fora = true;
       if (i.bomba) vidas--;
-      else pontos++;
+      else pontos += i.arcoiris ? 3 : 1;
     } else if (i.y > c.height + 20) {
       i.fora = true;
       if (!i.bomba) vidas--;
     }
   }
   itens = itens.filter(i => !i.fora);
+
+  // Disparos da nave: cada meteoro acerta causa 5 de dano.
+  for (const t of tirosJogador) {
+    t.y -= t.v * dt;
+    if (!t.fora && chefeAtivo && !chefeDerrotado && t.y <= 120 && Math.abs(t.x - 200) < 48) {
+      t.fora = true;
+      chefeHP = Math.max(0, chefeHP - 5);
+      if (chefeHP === 0) {
+        // Remove o chefe e encerra a batalha; as estrelas voltam a aparecer.
+        chefeAtivo = false;
+        chefeDerrotado = false;
+        meteorosChefe = [];
+        tirosJogador = [];
+        itens = [];
+        tempoItem = 0.2;
+      }
+    } else if (t.y < -20) t.fora = true;
+  }
+  tirosJogador = tirosJogador.filter(t => !t.fora);
+
+  // O chefe divino começa a lançar meteoros ao alcançar 30 pontos.
+  if (chefeAtivo && !chefeDerrotado) {
+    tempoAtaqueChefe -= dt;
+    if (tempoAtaqueChefe <= 0) {
+      meteorosChefe.push({ x: 35 + Math.random() * (c.width - 70), y: 112, v: 230 + Math.random() * 70 });
+      tempoAtaqueChefe = Math.max(0.48, 1.05 - (pontos - 30) * 0.004);
+    }
+  }
+  for (const m of meteorosChefe) {
+    m.y += m.v * dt;
+    if (!m.fora && m.y >= 520 && m.y <= 575 && Math.abs(m.x - x) < 34) {
+      m.fora = true;
+      vidas--;
+    } else if (m.y > 620) m.fora = true;
+  }
+  meteorosChefe = meteorosChefe.filter(m => !m.fora);
   if (vidas <= 0) { vidas = 0; fim(); }
 }
 
@@ -82,27 +178,267 @@ function texto(t, px, py, tam, alinhar = "center") {
   ctx.fillText(t, px, py);
 }
 
+
+function desenharNave(cx, cy) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Brilho dos motores; fica maior durante a chegada do próximo chefe.
+  const acelerando = introChefe > 0;
+  if (acelerando) {
+    ctx.strokeStyle = "rgba(190,230,255,.8)";
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 5; k++) {
+      const sx = -26 + k * 13;
+      ctx.beginPath(); ctx.moveTo(sx, -12); ctx.lineTo(sx, -32 - Math.random() * 18); ctx.stroke();
+    }
+  }
+  const chama = ctx.createLinearGradient(0, 12, 0, acelerando ? 65 : 37);
+  chama.addColorStop(0, "#fff7ad");
+  chama.addColorStop(0.45, "#38d9ff");
+  chama.addColorStop(1, "rgba(56, 130, 255, 0)");
+  ctx.fillStyle = chama;
+  ctx.beginPath();
+  ctx.moveTo(-10, 10); ctx.lineTo(-4, acelerando ? 62 : 34); ctx.lineTo(0, acelerando ? 45 : 23);
+  ctx.lineTo(5, acelerando ? 64 : 35); ctx.lineTo(11, 10); ctx.closePath();
+  ctx.fill();
+
+  // Asas laterais
+  ctx.fillStyle = "#536b9e";
+  ctx.strokeStyle = "#b9d9ff";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-10, -5); ctx.lineTo(-38, 17);
+  ctx.lineTo(-31, 20); ctx.lineTo(-13, 15);
+  ctx.lineTo(13, 15); ctx.lineTo(31, 20);
+  ctx.lineTo(38, 17); ctx.lineTo(10, -5);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  // Corpo principal da nave
+  const metal = ctx.createLinearGradient(-18, 0, 18, 0);
+  metal.addColorStop(0, "#6d83b5");
+  metal.addColorStop(0.45, "#f0f6ff");
+  metal.addColorStop(1, "#7189c0");
+  ctx.fillStyle = metal;
+  ctx.strokeStyle = "#d9edff";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -35);
+  ctx.quadraticCurveTo(13, -18, 17, 7);
+  ctx.lineTo(12, 20);
+  ctx.lineTo(-12, 20);
+  ctx.lineTo(-17, 7);
+  ctx.quadraticCurveTo(-13, -18, 0, -35);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // Cabine de vidro
+  const vidro = ctx.createLinearGradient(-8, -22, 8, 2);
+  vidro.addColorStop(0, "#e5ffff");
+  vidro.addColorStop(0.45, "#42c9f5");
+  vidro.addColorStop(1, "#14518c");
+  ctx.fillStyle = vidro;
+  ctx.beginPath();
+  ctx.ellipse(0, -10, 7.5, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#d7faff";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Detalhes luminosos das asas
+  ctx.fillStyle = "#ffdf75";
+  ctx.fillRect(-30, 12, 7, 3);
+  ctx.fillRect(23, 12, 7, 3);
+  ctx.fillStyle = "#5df2ff";
+  ctx.fillRect(-8, 17, 16, 3);
+
+  // Contorno inferior e pequenos painéis
+  ctx.strokeStyle = "rgba(28,48,91,.8)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-9, 8); ctx.lineTo(-7, 15);
+  ctx.moveTo(9, 8); ctx.lineTo(7, 15);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+
+// Fundos de superfície gerados no próprio jogo, sem depender de internet.
+const fundosPlanetas = planetasChefes.map((p, indice) => {
+  const bg = document.createElement("canvas");
+  bg.width = 400; bg.height = 600;
+  const g = bg.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 0, 600);
+  grad.addColorStop(0, p.ceu);
+  grad.addColorStop(0.55, p.solo);
+  grad.addColorStop(1, p.detalhe);
+  g.fillStyle = grad; g.fillRect(0, 0, 400, 600);
+
+  // Horizonte e terreno irregular.
+  g.fillStyle = p.solo;
+  g.beginPath(); g.moveTo(0, 310);
+  for (let xx = 0; xx <= 400; xx += 20) {
+    const yy = 300 + Math.sin(xx * 0.035 + indice) * 24 + Math.cos(xx * 0.071) * 13;
+    g.lineTo(xx, yy);
+  }
+  g.lineTo(400, 600); g.lineTo(0, 600); g.closePath(); g.fill();
+
+  // Crateras, rochas e marcas na superfície.
+  let seed = 1234 + indice * 987;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let n = 0; n < 34; n++) {
+    const xx = rand() * 400, yy = 330 + rand() * 270, rr = 5 + rand() * 25;
+    g.fillStyle = "rgba(20,12,10,.18)";
+    g.beginPath(); g.ellipse(xx, yy, rr, rr * .42, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "rgba(255,235,190,.18)";
+    g.lineWidth = 2; g.beginPath();
+    g.ellipse(xx - 2, yy - 2, rr * .8, rr * .3, 0, Math.PI, Math.PI * 2); g.stroke();
+  }
+  for (let n = 0; n < 70; n++) {
+    g.fillStyle = `rgba(255,255,255,${0.025 + rand() * 0.08})`;
+    g.beginPath(); g.arc(rand() * 400, 320 + rand() * 280, 1 + rand() * 3, 0, Math.PI * 2); g.fill();
+  }
+  if (p.nome === "Sol") {
+    // Textura de plasma para representar a superfície visível do Sol.
+    for (let n = 0; n < 90; n++) {
+      const xx = rand() * 400, yy = 250 + rand() * 350;
+      const rr = 5 + rand() * 22;
+      const glow = g.createRadialGradient(xx, yy, 1, xx, yy, rr);
+      glow.addColorStop(0, "rgba(255,245,120,.65)");
+      glow.addColorStop(1, "rgba(255,80,0,0)");
+      g.fillStyle = glow; g.beginPath(); g.arc(xx, yy, rr, 0, Math.PI * 2); g.fill();
+    }
+  }
+  return bg;
+});
+
+function desenharChegadaPlaneta() {
+  const idx = planetasChefes.indexOf(chefeAtual);
+  ctx.drawImage(fundosPlanetas[Math.max(0, idx)], 0, 0);
+  ctx.fillStyle = "rgba(0,0,0,.15)";
+  ctx.fillRect(0, 0, 400, 600);
+}
+
+function desenharPlanetaChefe() {
+  ctx.save();
+  ctx.translate(200, 82);
+  const cor = chefeAtual.detalhe;
+  ctx.shadowColor = cor; ctx.shadowBlur = 24;
+  const grad = ctx.createRadialGradient(-13, -14, 3, 0, 0, 42);
+  grad.addColorStop(0, "#ffffff");
+  grad.addColorStop(.22, cor);
+  grad.addColorStop(1, chefeAtual.solo);
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(0, 0, 37, 0, Math.PI * 2); ctx.fill();
+  if (chefeAtual.nome === "Saturno") {
+    ctx.shadowBlur = 0; ctx.strokeStyle = "#f1d69a"; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.ellipse(0, 0, 59, 15, -.22, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (chefeAtual.nome === "Sol") {
+    ctx.shadowColor = "#ffb52e"; ctx.shadowBlur = 38;
+    ctx.strokeStyle = "#ffd45c"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, 0, 49, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function desenhar() {
   ctx.clearRect(0, 0, c.width, c.height);
-  if (estado === "inicio") {
-    texto("⭐ Pega-Estrelas", 200, 240, 34);
-    texto("Pegue as estrelas, evite as bombas", 200, 290, 17);
-    texto("Toque ou aperte Espaço", 200, 340, 20);
+  if (estado === "menu") {
+    texto("⭐ PEGA-ESTRELAS", 200, 190, 31);
+    texto("Pegue estrelas e fuja dos meteoros", 200, 235, 15);
+    ctx.fillStyle = "#2476d8"; ctx.fillRect(105, 285, 190, 55);
+    texto("JOGAR", 200, 320, 23);
+    ctx.fillStyle = "#6844a8"; ctx.fillRect(105, 365, 190, 55);
+    texto("TABELA DE LÍDERES", 200, 399, 17);
+    texto("Recorde: " + recorde, 200, 475, 18);
+    return;
+  }
+  if (estado === "lideres") {
+    texto("🏆 TABELA DE LÍDERES", 200, 75, 25);
+    texto("Até 100 jogadores", 200, 105, 14);
+    texto("POS.       NOME                 PONTOS", 200, 145, 14);
+    const inicio = paginaLideres * 10;
+    for (let i = 0; i < 10; i++) {
+      const lugar = inicio + i;
+      const registro = lideres[lugar];
+      const yy = 180 + i * 29;
+      if (registro) {
+        ctx.fillStyle = i % 2 ? "rgba(255,255,255,.06)" : "rgba(80,120,220,.18)";
+        ctx.fillRect(28, yy - 19, 344, 25);
+        texto(String(lugar + 1), 48, yy, 15, "left");
+        texto(registro.nome.slice(0, 18), 105, yy, 15, "left");
+        texto(String(registro.pontos), 350, yy, 15, "right");
+      }
+    }
+    texto(`Página ${paginaLideres + 1} / 10`, 200, 500, 15);
+    ctx.fillStyle = "#4168b8"; ctx.fillRect(25, 515, 95, 42);
+    texto("ANTERIOR", 72, 542, 13);
+    ctx.fillStyle = "#4168b8"; ctx.fillRect(145, 515, 110, 42);
+    texto("PRÓXIMA", 200, 542, 13);
+    ctx.fillStyle = "#6844a8"; ctx.fillRect(280, 515, 95, 42);
+    texto("VOLTAR", 327, 542, 13);
     return;
   }
 
-  for (const i of itens) texto(i.bomba ? "💣" : "⭐", i.x, i.y + 10, 28);
+  if (chefeAtivo) desenharChegadaPlaneta();
+  else {
+    const espaco = ctx.createLinearGradient(0, 0, 0, 600);
+    espaco.addColorStop(0, "#141b41"); espaco.addColorStop(1, "#3a2a6b");
+    ctx.fillStyle = espaco; ctx.fillRect(0, 0, 400, 600);
+  }
 
-  ctx.fillStyle = "#ffb347";
-  ctx.beginPath();
-  ctx.moveTo(x - 35, 550);
-  ctx.lineTo(x + 35, 550);
-  ctx.lineTo(x + 24, 582);
-  ctx.lineTo(x - 24, 582);
-  ctx.fill();
+  for (const i of itens) {
+    if (i.arcoiris) {
+      const cores = ["#ff4040", "#ff9d32", "#ffe34d", "#55e66b", "#42cfff", "#a66bff"];
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      for (let n = 0; n < 6; n++) {
+        ctx.fillStyle = cores[n];
+        ctx.beginPath();
+        ctx.arc(i.x + Math.sin((i.y + n * 7) * 0.045) * (5 + n * 2),
+                i.y - 13 - n * 7, 3.5 - n * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowColor = "#fff08a";
+      ctx.shadowBlur = 18;
+      ctx.font = "29px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("🌟", i.x, i.y + 10);
+      ctx.restore();
+    } else {
+      texto(i.bomba ? "💣" : "⭐", i.x, i.y + 10, 28);
+    }
+  }
+
+  if (chefeAtivo) {
+    desenharPlanetaChefe();
+    texto("CHEFE: " + chefeAtual.nome.toUpperCase(), 200, 137, 17);
+    for (const m of meteorosChefe) {
+      ctx.save(); ctx.font = "30px sans-serif"; ctx.textAlign = "center";
+      ctx.shadowColor = "#ff6b35"; ctx.shadowBlur = 14;
+      ctx.fillText("☄️", m.x, m.y); ctx.restore();
+    }
+    ctx.fillStyle = "#351b45"; ctx.fillRect(105, 148, 190, 14);
+    ctx.fillStyle = chefeHP > chefeHPMax * .35 ? "#45e07b" : "#ff5757";
+    ctx.fillRect(105, 148, 190 * chefeHP / chefeHPMax, 14);
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.strokeRect(105, 148, 190, 14);
+    texto(`HP: ${chefeHP}/${chefeHPMax}`, 200, 181, 14);
+    if (introChefe > 0) texto("A NAVE ACELEROU!", 200, 230, 18);
+  }
+  // Meteoros lançados pela nave.
+  for (const t of tirosJogador) {
+    ctx.save(); ctx.font = "25px sans-serif"; ctx.textAlign = "center";
+    ctx.shadowColor = "#66eaff"; ctx.shadowBlur = 12;
+    ctx.fillText(t.tipo, t.x, t.y); ctx.restore();
+  }
+
+  desenharNave(x, 558);
 
   texto("Pontos: " + pontos, 15, 32, 20, "left");
   texto("❤️".repeat(vidas), 385, 32, 20, "right");
+  if (chefeAtivo && !chefeDerrotado) texto("Z: lançar meteoro (5 de dano)", 200, 255, 13);
 
   if (estado === "fim") {
     ctx.fillStyle = "rgba(0,0,0,.65)";
@@ -110,6 +446,8 @@ function desenhar() {
     texto("Fim de jogo!", 200, 240, 36);
     texto(`Pontos: ${pontos}  |  Recorde: ${recorde}`, 200, 290, 20);
     texto("Toque ou aperte Espaço", 200, 340, 20);
+    ctx.fillStyle = "#6844a8"; ctx.fillRect(105, 390, 190, 50);
+    texto("MENU", 200, 422, 21);
   }
 }
 
@@ -131,7 +469,8 @@ addEventListener("keydown", e => {
   teclas[k] = true;
   if (k === " ") {
     e.preventDefault();
-    if (!e.repeat && estado !== "jogando") iniciar();
+    if (!e.repeat && (estado === "menu" || estado === "fim")) iniciar();
+    else if (!e.repeat && estado === "lideres") estado = "menu";
   }
 });
 addEventListener("keyup", e => {
@@ -142,8 +481,26 @@ addEventListener("blur", () => {
   for (const k in teclas) teclas[k] = false;
 });
 c.addEventListener("pointerdown", e => {
-  if (estado !== "jogando") iniciar();
-  mover(e);
+  const r = c.getBoundingClientRect();
+  const px = (e.clientX - r.left) * c.width / r.width;
+  const py = (e.clientY - r.top) * c.height / r.height;
+  if (estado === "menu") {
+    if (py >= 280 && py <= 345) iniciar();
+    else if (py >= 360 && py <= 425) estado = "lideres";
+  } else if (estado === "lideres") {
+    if (py >= 510 && py <= 565) {
+      if (px < 130 && paginaLideres > 0) paginaLideres--;
+      else if (px >= 135 && px < 265 && paginaLideres < 9) paginaLideres++;
+      else if (px >= 270) estado = "menu";
+    }
+  } else if (estado === "fim") {
+    if (py >= 380 && py <= 450) estado = "menu";
+    else iniciar();
+  } else { mover(e); if (estado === "jogando" && chefeAtivo && !chefeDerrotado && tempoTiro <= 0) {
+    const tipos = ["🔥", "💎", "☄️", "⚡"];
+    tirosJogador.push({x, y: 525, tipo: tipos[Math.floor(Math.random() * tipos.length)], v: 390});
+    tempoTiro = 0.28;
+  } }
 });
 c.addEventListener("pointermove", e => {
   if (estado === "jogando") mover(e);
