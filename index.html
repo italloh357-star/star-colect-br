@@ -3,509 +3,416 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pega-Estrelas</title>
+<title>Pega-Estrelas — versão de teste</title>
 <style>
-  body {
-    margin: 0; height: 100vh; display: flex;
-    align-items: center; justify-content: center;
-    background: #0b1026; font-family: sans-serif;
-  }
-  canvas {
-    background: linear-gradient(#141b41, #3a2a6b);
-    border-radius: 12px; touch-action: none;
-    max-width: 96vw; max-height: 96vh;
-  }
+:root{color-scheme:dark;--bg:#080d20;--panel:#131d3e;--panel2:#1b2852;--blue:#2476d8;--purple:#7650c8;--text:#f4f7ff;--muted:#aab7dc;--line:#354571}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1a2855 0,#080d20 65%);color:var(--text);font-family:system-ui,Segoe UI,Arial,sans-serif;padding:22px}
+main{max-width:1000px;margin:auto;display:grid;grid-template-columns:minmax(300px,420px) minmax(280px,1fr);gap:20px;align-items:start}
+.game-wrap,.panel{background:rgba(13,21,47,.94);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 14px 40px #0006}
+.game-wrap h1{margin:0 0 12px;text-align:center;font-size:24px}canvas{display:block;width:100%;height:auto;max-height:78vh;background:#101a3b;border-radius:12px;touch-action:none}
+.panel{display:flex;flex-direction:column;gap:14px}.card{background:var(--panel);border:1px solid #2a3b69;border-radius:13px;padding:14px}.card h2{margin:0 0 10px;font-size:18px}.card p{margin:6px 0;color:var(--muted);font-size:13px;line-height:1.4}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 5px}input{width:100%;padding:10px 11px;border-radius:9px;border:1px solid #40547f;background:#080f27;color:white;font-size:15px;outline:none}input:focus{border-color:#73b9ff}
+button{border:0;border-radius:9px;padding:10px 13px;background:var(--blue);color:#fff;font-weight:700;font-size:14px;cursor:pointer}button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:not-allowed}.secondary{background:var(--purple)}.ghost{background:#29375d}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row button{flex:1}.status{min-height:20px;color:#c9d8ff;font-size:13px;line-height:1.4}.current{display:flex;align-items:center;justify-content:space-between;gap:8px}.current strong{color:#8be4ff}.small{font-size:12px;color:var(--muted)}.rules{padding-left:18px;margin:8px 0;color:#c9d3f1;font-size:13px;line-height:1.6}
+@media(max-width:760px){body{padding:10px}main{grid-template-columns:1fr}.game-wrap{max-width:440px;margin:auto;width:100%}.panel{max-width:440px;margin:auto;width:100%}canvas{max-height:70vh}}
 </style>
 </head>
 <body>
-<canvas id="jogo" width="400" height="600"></canvas>
+<main>
+  <section class="game-wrap">
+    <h1>⭐ Pega-Estrelas</h1>
+    <canvas id="jogo" width="400" height="600" aria-label="Jogo Pega-Estrelas"></canvas>
+    <div class="row">
+      <button id="jogar" disabled>Jogar</button>
+      <button id="verRanking" class="secondary">Ranking online</button>
+    </div>
+    <p class="small">Mover: A/D ou ←/→ · Atirar no chefe: Z ou Espaço · Também funciona arrastando o mouse.</p>
+  </section>
+
+  <aside class="panel">
+    <section class="card">
+      <h2>👤 Conta do jogo</h2>
+      <div class="current"><span>Conectado como: <strong id="usuarioAtual">ninguém</strong></span><button id="sair" class="ghost" disabled>Trocar</button></div>
+      <p>Crie uma conta ou entre em uma conta existente. O nome precisa ser único e a senha deve ter pelo menos 8 caracteres.</p>
+      <div class="row"><button id="mostrarCriar">Criar conta</button><button id="mostrarEntrar" class="secondary">Entrar / trocar</button></div>
+      <form id="formCriar" hidden>
+        <label for="nomeCriar">Nome da conta</label><input id="nomeCriar" minlength="3" maxlength="18" autocomplete="username" required>
+        <label for="senhaCriar">Senha (mínimo 8 caracteres)</label><input id="senhaCriar" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+        <div class="row"><button type="submit">Criar e entrar</button><button type="button" class="ghost fecharForm">Fechar</button></div>
+      </form>
+      <form id="formEntrar" hidden>
+        <label for="nomeEntrar">Nome da conta</label><input id="nomeEntrar" autocomplete="username" required>
+        <label for="senhaEntrar">Senha</label><input id="senhaEntrar" type="password" autocomplete="current-password" required>
+        <div class="row"><button type="submit" class="secondary">Entrar</button><button type="button" class="ghost fecharForm">Fechar</button></div>
+      </form>
+      <div id="mensagemConta" class="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+      <h2>🏆 Ranking global</h2>
+      <p>Mostra os melhores resultados enviados pelos jogadores para o Supabase.</p>
+      <div id="statusRanking" class="status">Entre em uma conta para jogar e salvar seus pontos.</div>
+      <ol id="listaRanking" class="rules"><li>A tabela aparecerá aqui.</li></ol>
+      <button id="atualizarRanking" class="ghost">Atualizar ranking</button>
+    </section>
+
+    <section class="card">
+      <h2>Como jogar</h2>
+      <ul class="rules">
+        <li>Capture estrelas normais para ganhar 1 ponto.</li>
+        <li>Estrelas arco-íris valem 3 pontos.</li>
+        <li>Estrelas cadentes valem 10 pontos. Apenas bombas e ataques dos chefes tiram vida.</li>
+        <li>Desvie das bombas. Elas só tiram vida quando encostam na nave.</li>
+        <li>A cada 30 pontos aparece um planeta-chefe. Use Z ou Espaço para lançar meteoros.</li>
+      </ul>
+    </section>
+  </aside>
+</main>
 <script>
-const c = document.getElementById("jogo");
-const ctx = c.getContext("2d");
-const teclas = {};
-let estado = "menu";
-let recorde = 0;
-let lideres = [];
-let x, pontos, vidas, itens, tempoItem, anterior = 0;
+'use strict';
+
+// Configuração pública do projeto Supabase (chave publishable, nunca use service_role no navegador).
+const SUPABASE_URL = 'https://imospgitncordfqecfpr.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_atebGly_ekS-Riq_7zlc-w_oNdo9950';
+const API = SUPABASE_URL + '/rest/v1';
+
+const canvas = document.getElementById('jogo');
+const ctx = canvas.getContext('2d');
+const keys = Object.create(null);
+let estado = 'menu', recorde = 0, lideres = [], paginaLideres = 0;
+let usuario = null, senhaSessao = null;
+let x = 200, pontos = 0, vidas = 3, itens = [], tempoItem = 0, anterior = 0;
 let chefeAtivo = false, meteorosChefe = [], tempoAtaqueChefe = 0;
-const planetasChefes = [
-  {nome:"Mercúrio", icone:"☿", ceu:"#332c2a", solo:"#8b8179", detalhe:"#c4b8a8"},
-  {nome:"Marte", icone:"♂", ceu:"#54251c", solo:"#b64b2e", detalhe:"#e18a55"},
-  {nome:"Vênus", icone:"♀", ceu:"#8c5a27", solo:"#d69a4b", detalhe:"#f2d18b"},
-  {nome:"Terra", icone:"🌍", ceu:"#102d56", solo:"#286b48", detalhe:"#58a6d5"},
-  {nome:"Netuno", icone:"♆", ceu:"#092c72", solo:"#174dc4", detalhe:"#65b7ff"},
-  {nome:"Urano", icone:"♅", ceu:"#286d83", solo:"#6bbbc7", detalhe:"#c0f4ed"},
-  {nome:"Saturno", icone:"♄", ceu:"#76512d", solo:"#c5a36a", detalhe:"#ead6a0"},
-  {nome:"Júpiter", icone:"♃", ceu:"#69402b", solo:"#b87950", detalhe:"#e8bd91"},
-  {nome:"Sol", icone:"☀", ceu:"#4b1607", solo:"#f06a18", detalhe:"#ffd65a"}
-];
 let chefeHP = 100, chefeHPMax = 100, nivelChefe = 0, proximoChefe = 30;
-let chefeAtual = planetasChefes[0], introChefe = 0;
-let tirosJogador = [], tempoTiro = 0, chefeDerrotado = false;
-let paginaLideres = 0;
+let chefeAtual = null, introChefe = 0, chefeX = 200, chefeDirecao = 1;
+let tirosJogador = [], tempoTiro = 0, salvandoPontuacao = false, statusEnvioPontuacao = 'Resultado pronto';
+let campoPontuacao = 'pontuacao';
 
-try {
-  recorde = Number(localStorage.getItem("recorde")) || 0;
-  lideres = JSON.parse(localStorage.getItem("lideres") || "[]");
-  if (!Array.isArray(lideres)) lideres = [];
-  lideres = lideres.map(v => typeof v === "number" ? {nome: "Jogador", pontos: v} : v).filter(v => v && typeof v.pontos === "number");
-} catch (e) { lideres = []; }
+const planetasChefes = [
+  {nome:'Mercúrio',ceu:'#332c2a',solo:'#8b8179',detalhe:'#c4b8a8'},
+  {nome:'Marte',ceu:'#54251c',solo:'#b64b2e',detalhe:'#e18a55'},
+  {nome:'Vênus',ceu:'#8c5a27',solo:'#d69a4b',detalhe:'#f2d18b'},
+  {nome:'Terra',ceu:'#061b3c',solo:'#1265a8',detalhe:'#48b7ed'},
+  {nome:'Netuno',ceu:'#092c72',solo:'#174dc4',detalhe:'#65b7ff'},
+  {nome:'Urano',ceu:'#286d83',solo:'#6bbbc7',detalhe:'#c0f4ed'},
+  {nome:'Saturno',ceu:'#76512d',solo:'#c5a36a',detalhe:'#ead6a0'},
+  {nome:'Júpiter',ceu:'#69402b',solo:'#b87950',detalhe:'#e8bd91'},
+  {nome:'Sol',ceu:'#4b1607',solo:'#f06a18',detalhe:'#ffd65a'}
+];
 
+try { recorde = Number(localStorage.getItem('pegaEstrelasRecorde')) || 0; } catch (_) {}
+
+function apiHeaders(extra={}) {
+  // A chave sb_publishable é uma chave de API, não um JWT de usuário.
+  // Por isso ela vai no apikey; Authorization fica reservado a sessões JWT.
+  return { apikey: SUPABASE_KEY, 'Content-Type':'application/json', ...extra };
+}
+function mensagemErroApi(dados, status) {
+  const partes = [dados?.message, dados?.details, dados?.hint, dados?.code].filter(Boolean);
+  return (partes.join(' — ') || ('Erro Supabase ' + status));
+}
+function erroDeColuna(dados, status) {
+  const texto = [dados?.message,dados?.details,dados?.hint,dados?.code].filter(Boolean).join(' ').toLowerCase();
+  return status === 400 && (/column|schema cache|42703|pgrst204|does not exist|could not find/.test(texto));
+}
+async function respostaJson(resposta) {
+  const texto = await resposta.text();
+  try { return texto ? JSON.parse(texto) : null; }
+  catch (_) { return {message:texto || ('Erro HTTP ' + resposta.status)}; }
+}
+async function chamarRPC(nome, corpo) {
+  const resposta = await fetch(API + '/rpc/' + nome, {method:'POST',headers:apiHeaders(),body:JSON.stringify(corpo)});
+  const dados = await respostaJson(resposta);
+  if (!resposta.ok) throw new Error(mensagemErroApi(dados, resposta.status));
+  return dados;
+}
+async function criarConta(nome, senha) {
+  const dados = await chamarRPC('criar_conta_jogo',{p_nome:nome,p_senha:senha});
+  if (dados?.erro) throw new Error(dados.erro);
+  return dados?.nome || nome.trim();
+}
+async function entrarConta(nome, senha) {
+  const dados = await chamarRPC('entrar_conta_jogo',{p_nome:nome,p_senha:senha});
+  if (dados?.erro) throw new Error(dados.erro);
+  if (!dados?.nome) throw new Error('Não foi possível entrar. Confira o nome e a senha.');
+  return dados.nome;
+}
+function organizarRanking(registros, coluna) {
+  const melhores = new Map();
+  for (const r of (Array.isArray(registros) ? registros : [])) {
+    const nome = String(r.nome ?? r.jogador ?? 'Jogador').trim() || 'Jogador';
+    const pontosJogador = Number(r[coluna] ?? r.pontuacao ?? r.pontos ?? r.score ?? 0);
+    const chave = nome.toLocaleLowerCase('pt-BR');
+    const anterior = melhores.get(chave);
+    if (!anterior || pontosJogador > anterior.pontuacao) melhores.set(chave,{nome,pontuacao:pontosJogador});
+  }
+  return [...melhores.values()].sort((a,b)=>b.pontuacao-a.pontuacao || a.nome.localeCompare(b.nome,'pt-BR')).slice(0,100);
+}
+async function buscarRanking() {
+  const candidatas = ['pontuacao','pontos','score'];
+  let ultimoErro = null;
+  for (const coluna of candidatas) {
+    const url = API + '/recordes?select=nome,' + coluna + '&order=' + coluna + '.desc&limit=1000';
+    const resposta = await fetch(url, {headers:apiHeaders()});
+    const dados = await respostaJson(resposta);
+    if (resposta.ok) {
+      campoPontuacao = coluna;
+      return organizarRanking(dados, coluna);
+    }
+    ultimoErro = new Error(mensagemErroApi(dados, resposta.status));
+    if (!erroDeColuna(dados, resposta.status)) throw ultimoErro;
+  }
+  throw new Error('Não encontrei a coluna de pontos na tabela recordes (tente usar pontuacao ou pontos). ' + (ultimoErro?.message || ''));
+}
+async function enviarPontuacao(nome, pontuacao) {
+  const candidatas = [...new Set([campoPontuacao,'pontuacao','pontos','score'])];
+  let ultimoErro = null;
+  for (const coluna of candidatas) {
+    const corpo = {nome}; corpo[coluna] = Number(pontuacao);
+    const resposta = await fetch(API + '/recordes', {method:'POST',headers:apiHeaders({Prefer:'return=minimal'}),body:JSON.stringify(corpo)});
+    if (resposta.ok) { campoPontuacao = coluna; return; }
+    const dados = await respostaJson(resposta);
+    ultimoErro = new Error(mensagemErroApi(dados, resposta.status));
+    if (!erroDeColuna(dados, resposta.status)) throw ultimoErro;
+  }
+  throw new Error('Não consegui salvar: confira se a tabela recordes tem as colunas nome e pontuacao (ou pontos). ' + (ultimoErro?.message || ''));
+}
+
+const mensagemConta = document.getElementById('mensagemConta');
+const formCriar = document.getElementById('formCriar');
+const formEntrar = document.getElementById('formEntrar');
+function definirUsuario(nome, senha) {
+  usuario = nome; senhaSessao = senha;
+  document.getElementById('usuarioAtual').textContent = nome;
+  document.getElementById('sair').disabled = false;
+  document.getElementById('jogar').disabled = false;
+  mensagemConta.textContent = 'Conta conectada. Seu resultado poderá entrar no ranking global.';
+  formCriar.hidden = true; formEntrar.hidden = true;
+}
+document.getElementById('mostrarCriar').addEventListener('click',()=>{formEntrar.hidden=true;formCriar.hidden=!formCriar.hidden;mensagemConta.textContent='';});
+document.getElementById('mostrarEntrar').addEventListener('click',()=>{formCriar.hidden=true;formEntrar.hidden=!formEntrar.hidden;mensagemConta.textContent='';});
+document.querySelectorAll('.fecharForm').forEach(b=>b.addEventListener('click',()=>{formCriar.hidden=true;formEntrar.hidden=true;}));
+document.getElementById('sair').addEventListener('click',()=>{usuario=null;senhaSessao=null;document.getElementById('usuarioAtual').textContent='ninguém';document.getElementById('sair').disabled=true;document.getElementById('jogar').disabled=true;mensagemConta.textContent='Você saiu da conta. Entre novamente para jogar.';});
+formCriar.addEventListener('submit',async e=>{
+  e.preventDefault(); const nome=document.getElementById('nomeCriar').value.trim(); const senha=document.getElementById('senhaCriar').value;
+  mensagemConta.textContent='Criando conta...';
+  try { const nomeSalvo=await criarConta(nome,senha); definirUsuario(nomeSalvo,senha); formCriar.reset(); }
+  catch(err){ mensagemConta.textContent=err.message || 'Erro ao criar conta.'; }
+});
+formEntrar.addEventListener('submit',async e=>{
+  e.preventDefault(); const nome=document.getElementById('nomeEntrar').value.trim(); const senha=document.getElementById('senhaEntrar').value;
+  mensagemConta.textContent='Verificando conta...';
+  try { const nomeSalvo=await entrarConta(nome,senha); definirUsuario(nomeSalvo,senha); formEntrar.reset(); }
+  catch(err){ mensagemConta.textContent=err.message || 'Erro ao entrar.'; }
+});
+
+function texto(t,px,py,tam,align='center',cor='#fff') {ctx.font=`bold ${tam}px system-ui,Segoe UI,sans-serif`;ctx.textAlign=align;ctx.fillStyle=cor;ctx.fillText(t,px,py);}
 function iniciar() {
-  x = c.width / 2;
-  pontos = 0;
-  vidas = 3;
-  itens = [];
-  tempoItem = 0;
-  chefeAtivo = false;
-  meteorosChefe = [];
-  tempoAtaqueChefe = 0;
-  chefeHP = 100; chefeHPMax = 100; nivelChefe = 0; proximoChefe = 30;
-  chefeAtual = planetasChefes[0]; introChefe = 0;
-  tirosJogador = []; tempoTiro = 0; chefeDerrotado = false;
-  estado = "jogando";
+  if (!usuario) { mensagemConta.textContent='Crie uma conta ou entre para começar.'; return; }
+  x=canvas.width/2;pontos=0;vidas=3;itens=[];tempoItem=.3;chefeAtivo=false;meteorosChefe=[];tempoAtaqueChefe=0;
+  chefeHP=100;chefeHPMax=100;nivelChefe=0;proximoChefe=30;chefeAtual=planetasChefes[0];introChefe=0;chefeX=200;chefeDirecao=1;tirosJogador=[];tempoTiro=0;salvandoPontuacao=false;statusEnvioPontuacao='Resultado pronto';estado='jogando';
+}
+async function fim() {
+  if (estado==='fim') return;
+  estado='fim';recorde=Math.max(recorde,pontos);
+  try {localStorage.setItem('pegaEstrelasRecorde',String(recorde));} catch (_) {}
+  if (usuario && !salvandoPontuacao) {
+    salvandoPontuacao=true; statusEnvioPontuacao='Salvando no ranking...';
+    document.getElementById('statusRanking').textContent='Enviando sua pontuação ao ranking...';
+    try {await enviarPontuacao(usuario,pontos);statusEnvioPontuacao='Pontuação salva no ranking!';document.getElementById('statusRanking').textContent=statusEnvioPontuacao;}
+    catch(err){statusEnvioPontuacao='Falha ao salvar: '+err.message;document.getElementById('statusRanking').textContent=statusEnvioPontuacao;}
+    finally {salvandoPontuacao=false;}
+  }
 }
 
-function fim() {
-  estado = "fim";
-  recorde = Math.max(recorde, pontos);
-  try {
-    localStorage.setItem("recorde", recorde);
-    const nomeDigitado = prompt("Digite seu nome para a tabela de líderes:", "Jogador");
-    const nome = (nomeDigitado || "Jogador").trim().slice(0, 18) || "Jogador";
-    lideres.push({nome, pontos});
-    lideres.sort((a, b) => b.pontos - a.pontos);
-    lideres = lideres.slice(0, 100);
-    localStorage.setItem("lideres", JSON.stringify(lideres));
-  } catch (e) {}
-}
-
-function atualizar(dt) {
-  if (!chefeAtivo && pontos >= proximoChefe) {
-    chefeAtivo = true;
-    chefeDerrotado = false;
-    chefeAtual = planetasChefes[Math.min(nivelChefe, planetasChefes.length - 1)];
-    chefeHPMax = 100 + nivelChefe * 50;
-    chefeHP = chefeHPMax;
-    nivelChefe++;
-    proximoChefe += 30;
-    introChefe = 2.4; // animação de chegada e aceleração da nave
-    // Durante a batalha, ficam apenas os itens que causam dano.
-    itens = itens.filter(i => i.bomba);
-    tempoAtaqueChefe = 0.6;
-  }
-
-  if ((teclas.z || teclas[" "] || teclas.x) && chefeAtivo && !chefeDerrotado && tempoTiro <= 0) {
-    const tipos = ["🔥", "💎", "☄️", "⚡"];
-    tirosJogador.push({x, y: 525, tipo: tipos[Math.floor(Math.random() * tipos.length)], v: 390});
-    tempoTiro = 0.28;
-  }
-  tempoTiro = Math.max(0, tempoTiro - dt);
-  introChefe = Math.max(0, introChefe - dt);
-  const velocidadeNave = introChefe > 0 ? 760 : 380;
-
-  if (teclas.ArrowLeft || teclas.a) x -= velocidadeNave * dt;
-  if (teclas.ArrowRight || teclas.d) x += velocidadeNave * dt;
-  x = Math.max(35, Math.min(c.width - 35, x));
-
-  tempoItem -= dt;
-  if (tempoItem <= 0) {
-    itens.push({
-      x: 20 + Math.random() * (c.width - 40),
-      y: -20,
-      bomba: chefeAtivo ? true : Math.random() < 0.28,
-      arcoiris: !chefeAtivo && Math.random() < 0.09,
-      v: 150 + pontos * 4 + Math.random() * 60
-    });
-    tempoItem = Math.max(0.35, 0.9 - pontos * 0.012);
-  }
-
-  for (const i of itens) {
-    i.y += i.v * dt;
-    if (i.y > 535 && i.y < 575 && Math.abs(i.x - x) < 42) {
-      i.fora = true;
-      if (i.bomba) vidas--;
-      else pontos += i.arcoiris ? 3 : 1;
-    } else if (i.y > c.height + 20) {
-      i.fora = true;
-      if (!i.bomba) vidas--;
-    }
-  }
-  itens = itens.filter(i => !i.fora);
-
-  // Disparos da nave: cada meteoro acerta causa 5 de dano.
-  for (const t of tirosJogador) {
-    t.y -= t.v * dt;
-    if (!t.fora && chefeAtivo && !chefeDerrotado && t.y <= 120 && Math.abs(t.x - 200) < 48) {
-      t.fora = true;
-      chefeHP = Math.max(0, chefeHP - 5);
-      if (chefeHP === 0) {
-        // Remove o chefe e encerra a batalha; as estrelas voltam a aparecer.
-        chefeAtivo = false;
-        chefeDerrotado = false;
-        meteorosChefe = [];
-        tirosJogador = [];
-        itens = [];
-        tempoItem = 0.2;
-      }
-    } else if (t.y < -20) t.fora = true;
-  }
-  tirosJogador = tirosJogador.filter(t => !t.fora);
-
-  // O chefe divino começa a lançar meteoros ao alcançar 30 pontos.
-  if (chefeAtivo && !chefeDerrotado) {
-    tempoAtaqueChefe -= dt;
-    if (tempoAtaqueChefe <= 0) {
-      meteorosChefe.push({ x: 35 + Math.random() * (c.width - 70), y: 112, v: 230 + Math.random() * 70 });
-      tempoAtaqueChefe = Math.max(0.48, 1.05 - (pontos - 30) * 0.004);
-    }
-  }
-  for (const m of meteorosChefe) {
-    m.y += m.v * dt;
-    if (!m.fora && m.y >= 520 && m.y <= 575 && Math.abs(m.x - x) < 34) {
-      m.fora = true;
-      vidas--;
-    } else if (m.y > 620) m.fora = true;
-  }
-  meteorosChefe = meteorosChefe.filter(m => !m.fora);
-  if (vidas <= 0) { vidas = 0; fim(); }
-}
-
-function texto(t, px, py, tam, alinhar = "center") {
-  ctx.font = `bold ${tam}px sans-serif`;
-  ctx.textAlign = alinhar;
-  ctx.fillStyle = "#fff";
-  ctx.fillText(t, px, py);
-}
-
-
-function desenharNave(cx, cy) {
-  ctx.save();
-  ctx.translate(cx, cy);
-
-  // Brilho dos motores; fica maior durante a chegada do próximo chefe.
-  const acelerando = introChefe > 0;
-  if (acelerando) {
-    ctx.strokeStyle = "rgba(190,230,255,.8)";
-    ctx.lineWidth = 2;
-    for (let k = 0; k < 5; k++) {
-      const sx = -26 + k * 13;
-      ctx.beginPath(); ctx.moveTo(sx, -12); ctx.lineTo(sx, -32 - Math.random() * 18); ctx.stroke();
-    }
-  }
-  const chama = ctx.createLinearGradient(0, 12, 0, acelerando ? 65 : 37);
-  chama.addColorStop(0, "#fff7ad");
-  chama.addColorStop(0.45, "#38d9ff");
-  chama.addColorStop(1, "rgba(56, 130, 255, 0)");
-  ctx.fillStyle = chama;
-  ctx.beginPath();
-  ctx.moveTo(-10, 10); ctx.lineTo(-4, acelerando ? 62 : 34); ctx.lineTo(0, acelerando ? 45 : 23);
-  ctx.lineTo(5, acelerando ? 64 : 35); ctx.lineTo(11, 10); ctx.closePath();
-  ctx.fill();
-
-  // Asas laterais
-  ctx.fillStyle = "#536b9e";
-  ctx.strokeStyle = "#b9d9ff";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-10, -5); ctx.lineTo(-38, 17);
-  ctx.lineTo(-31, 20); ctx.lineTo(-13, 15);
-  ctx.lineTo(13, 15); ctx.lineTo(31, 20);
-  ctx.lineTo(38, 17); ctx.lineTo(10, -5);
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-
-  // Corpo principal da nave
-  const metal = ctx.createLinearGradient(-18, 0, 18, 0);
-  metal.addColorStop(0, "#6d83b5");
-  metal.addColorStop(0.45, "#f0f6ff");
-  metal.addColorStop(1, "#7189c0");
-  ctx.fillStyle = metal;
-  ctx.strokeStyle = "#d9edff";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(0, -35);
-  ctx.quadraticCurveTo(13, -18, 17, 7);
-  ctx.lineTo(12, 20);
-  ctx.lineTo(-12, 20);
-  ctx.lineTo(-17, 7);
-  ctx.quadraticCurveTo(-13, -18, 0, -35);
-  ctx.closePath();
-  ctx.fill(); ctx.stroke();
-
-  // Cabine de vidro
-  const vidro = ctx.createLinearGradient(-8, -22, 8, 2);
-  vidro.addColorStop(0, "#e5ffff");
-  vidro.addColorStop(0.45, "#42c9f5");
-  vidro.addColorStop(1, "#14518c");
-  ctx.fillStyle = vidro;
-  ctx.beginPath();
-  ctx.ellipse(0, -10, 7.5, 13, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#d7faff";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  // Detalhes luminosos das asas
-  ctx.fillStyle = "#ffdf75";
-  ctx.fillRect(-30, 12, 7, 3);
-  ctx.fillRect(23, 12, 7, 3);
-  ctx.fillStyle = "#5df2ff";
-  ctx.fillRect(-8, 17, 16, 3);
-
-  // Contorno inferior e pequenos painéis
-  ctx.strokeStyle = "rgba(28,48,91,.8)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-9, 8); ctx.lineTo(-7, 15);
-  ctx.moveTo(9, 8); ctx.lineTo(7, 15);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-
-// Fundos de superfície gerados no próprio jogo, sem depender de internet.
-const fundosPlanetas = planetasChefes.map((p, indice) => {
-  const bg = document.createElement("canvas");
-  bg.width = 400; bg.height = 600;
-  const g = bg.getContext("2d");
-  const grad = g.createLinearGradient(0, 0, 0, 600);
-  grad.addColorStop(0, p.ceu);
-  grad.addColorStop(0.55, p.solo);
-  grad.addColorStop(1, p.detalhe);
-  g.fillStyle = grad; g.fillRect(0, 0, 400, 600);
-
-  // Horizonte e terreno irregular.
-  g.fillStyle = p.solo;
-  g.beginPath(); g.moveTo(0, 310);
-  for (let xx = 0; xx <= 400; xx += 20) {
-    const yy = 300 + Math.sin(xx * 0.035 + indice) * 24 + Math.cos(xx * 0.071) * 13;
-    g.lineTo(xx, yy);
-  }
-  g.lineTo(400, 600); g.lineTo(0, 600); g.closePath(); g.fill();
-
-  // Crateras, rochas e marcas na superfície.
-  let seed = 1234 + indice * 987;
-  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  for (let n = 0; n < 34; n++) {
-    const xx = rand() * 400, yy = 330 + rand() * 270, rr = 5 + rand() * 25;
-    g.fillStyle = "rgba(20,12,10,.18)";
-    g.beginPath(); g.ellipse(xx, yy, rr, rr * .42, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = "rgba(255,235,190,.18)";
-    g.lineWidth = 2; g.beginPath();
-    g.ellipse(xx - 2, yy - 2, rr * .8, rr * .3, 0, Math.PI, Math.PI * 2); g.stroke();
-  }
-  for (let n = 0; n < 70; n++) {
-    g.fillStyle = `rgba(255,255,255,${0.025 + rand() * 0.08})`;
-    g.beginPath(); g.arc(rand() * 400, 320 + rand() * 280, 1 + rand() * 3, 0, Math.PI * 2); g.fill();
-  }
-  if (p.nome === "Sol") {
-    // Textura de plasma para representar a superfície visível do Sol.
-    for (let n = 0; n < 90; n++) {
-      const xx = rand() * 400, yy = 250 + rand() * 350;
-      const rr = 5 + rand() * 22;
-      const glow = g.createRadialGradient(xx, yy, 1, xx, yy, rr);
-      glow.addColorStop(0, "rgba(255,245,120,.65)");
-      glow.addColorStop(1, "rgba(255,80,0,0)");
-      g.fillStyle = glow; g.beginPath(); g.arc(xx, yy, rr, 0, Math.PI * 2); g.fill();
-    }
+function criarFundosPlanetas() {
+ return planetasChefes.map((p,indice)=>{
+  const bg=document.createElement('canvas');bg.width=400;bg.height=600;const g=bg.getContext('2d');
+  const grad=g.createLinearGradient(0,0,0,600);grad.addColorStop(0,p.ceu);grad.addColorStop(.58,p.solo);grad.addColorStop(1,p.detalhe);g.fillStyle=grad;g.fillRect(0,0,400,600);
+  let seed=1234+indice*987;const rand=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
+  if(p.nome==='Terra'){
+   // Ocean horizon and soft atmospheric glow
+   const atm=g.createLinearGradient(0,250,0,600);atm.addColorStop(0,'rgba(90,190,255,.05)');atm.addColorStop(.5,'rgba(15,100,180,.28)');atm.addColorStop(1,'rgba(0,20,65,.8)');g.fillStyle=atm;g.fillRect(0,250,400,350);
+   // Organic green continents, deliberately smooth and crater-free
+   const land=[[[18,390],[42,350],[83,337],[110,355],[106,389],[82,405],[71,445],[45,457],[26,430]],[[145,335],[184,318],[224,332],[242,360],[220,382],[194,376],[178,405],[151,389]],[[252,410],[286,386],[330,397],[359,430],[340,462],[302,470],[276,448]],[[95,500],[126,480],[153,493],[146,530],[116,548],[91,526]]];
+   for(const poly of land){g.beginPath();poly.forEach((pt,i)=>i?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1]));g.closePath();g.fillStyle='#278b55';g.fill();g.strokeStyle='rgba(140,220,135,.45)';g.lineWidth=4;g.stroke();}
+   for(let n=0;n<24;n++){const xx=rand()*400,yy=300+rand()*270;g.fillStyle=`rgba(255,255,255,${.08+rand()*.16})`;g.beginPath();g.ellipse(xx,yy,10+rand()*22,3+rand()*7,rand()*.4,0,Math.PI*2);g.fill();}
+  } else if(['Júpiter','Saturno','Urano','Netuno'].includes(p.nome)){
+   // Smooth gas/ice giant atmosphere: broad soft bands, no rocky craters
+   const colors=p.nome==='Júpiter'?['#d9b18a','#9c6044','#e6c49b','#b87552','#f0d2a6']:p.nome==='Saturno'?['#e8d3a2','#b99a66','#f0dfb7','#c6a879']:p.nome==='Urano'?['#b5e8e8','#78c6d1','#d0f4ed','#83cbd2']:['#315bd0','#173b9a','#4b83ee','#183caa'];
+   for(let n=0;n<11;n++){const yy=275+n*31+(rand()*8-4);g.fillStyle=colors[n%colors.length];g.globalAlpha=.58;g.beginPath();g.ellipse(200,yy,270,23+rand()*10,0,0,Math.PI*2);g.fill();}g.globalAlpha=1;
+   // Gentle atmospheric haze
+   const haze=g.createLinearGradient(0,260,0,600);haze.addColorStop(0,'rgba(255,255,255,.08)');haze.addColorStop(1,'rgba(0,0,30,.24)');g.fillStyle=haze;g.fillRect(0,260,400,340);
+  } else if(p.nome==='Sol'){
+   for(let n=0;n<90;n++){const xx=rand()*400,yy=260+rand()*340,rr=5+rand()*22,glow=g.createRadialGradient(xx,yy,1,xx,yy,rr);glow.addColorStop(0,'rgba(255,245,120,.65)');glow.addColorStop(1,'rgba(255,80,0,0)');g.fillStyle=glow;g.beginPath();g.arc(xx,yy,rr,0,Math.PI*2);g.fill();}
+  } else if(p.nome==='Mercúrio'){
+   // Superfície de Mercúrio: cinza-grafite, muito antiga e marcada por crateras.
+   g.fillStyle='rgba(10,10,12,.24)';g.fillRect(0,285,400,315);
+   const bacia=g.createRadialGradient(175,425,12,175,425,115);bacia.addColorStop(0,'rgba(40,39,39,.05)');bacia.addColorStop(.72,'rgba(29,29,31,.2)');bacia.addColorStop(1,'rgba(210,203,192,.24)');g.fillStyle=bacia;g.beginPath();g.ellipse(175,425,125,72,-.18,0,Math.PI*2);g.fill();
+   for(let n=0;n<48;n++){const xx=rand()*400,yy=305+rand()*290,rr=3+rand()*20;g.fillStyle=`rgba(24,24,26,${.12+rand()*.18})`;g.beginPath();g.ellipse(xx,yy,rr,rr*.52,rand()*.4,0,Math.PI*2);g.fill();g.strokeStyle=`rgba(235,227,215,${.12+rand()*.16})`;g.lineWidth=1+rand()*2;g.beginPath();g.ellipse(xx-2,yy-2,rr*.84,rr*.43,0,Math.PI,Math.PI*2);g.stroke();}
+   for(let n=0;n<90;n++){g.fillStyle=`rgba(245,239,229,${.04+rand()*.08})`;g.fillRect(rand()*400,300+rand()*300,1+rand()*3,1+rand()*2);}
+  } else if(p.nome==='Marte'){
+   // Superfície marciana: ferrugem, dunas e grandes regiões rochosas.
+   const ground=g.createLinearGradient(0,300,0,600);ground.addColorStop(0,'#a9432e');ground.addColorStop(.55,'#7f3025');ground.addColorStop(1,'#d06a3e');g.fillStyle=ground;g.fillRect(0,300,400,300);
+   g.fillStyle='rgba(65,24,23,.32)';g.beginPath();g.moveTo(0,440);g.quadraticCurveTo(85,385,155,430);g.quadraticCurveTo(235,475,310,405);g.quadraticCurveTo(365,380,400,414);g.lineTo(400,505);g.quadraticCurveTo(280,480,190,520);g.quadraticCurveTo(80,490,0,535);g.closePath();g.fill();
+   for(let n=0;n<15;n++){const yy=330+n*17+rand()*7;g.strokeStyle=`rgba(255,188,125,${.08+rand()*.13})`;g.lineWidth=2+rand()*5;g.beginPath();g.moveTo(-20,yy);g.bezierCurveTo(100,yy-25,250,yy+26,420,yy-8);g.stroke();}
+   // Crateras menores e rochas espalhadas.
+   for(let n=0;n<18;n++){const xx=rand()*400,yy=340+rand()*250,rr=4+rand()*13;g.fillStyle='rgba(67,28,24,.28)';g.beginPath();g.ellipse(xx,yy,rr,rr*.48,0,0,Math.PI*2);g.fill();g.strokeStyle='rgba(255,177,120,.3)';g.lineWidth=2;g.beginPath();g.ellipse(xx-2,yy-2,rr*.8,rr*.34,0,Math.PI,Math.PI*2);g.stroke();}
+   for(let n=0;n<35;n++){g.fillStyle='rgba(54,29,26,.28)';g.beginPath();g.ellipse(rand()*400,360+rand()*230,2+rand()*5,1+rand()*3,rand(),0,Math.PI*2);g.fill();}
+  } else if(p.nome==='Vênus'){
+   // Vênus: atmosfera densa dourada, totalmente coberta por nuvens em espirais.
+   const cloud=g.createLinearGradient(0,270,0,600);cloud.addColorStop(0,'#f5d69b');cloud.addColorStop(.45,'#c88a48');cloud.addColorStop(1,'#89502f');g.fillStyle=cloud;g.fillRect(0,270,400,330);
+   for(let n=0;n<16;n++){const yy=290+n*20+rand()*7;g.strokeStyle=`rgba(255,235,185,${.16+rand()*.2})`;g.lineWidth=5+rand()*11;g.beginPath();g.moveTo(-35,yy+20);g.bezierCurveTo(65,yy-35,125,yy+40,220,yy-5);g.bezierCurveTo(290,yy-35,345,yy+28,435,yy-12);g.stroke();}
+   for(let n=0;n<9;n++){const xx=rand()*400,yy=330+rand()*230;g.strokeStyle='rgba(255,244,205,.24)';g.lineWidth=3+rand()*4;g.beginPath();g.ellipse(xx,yy,24+rand()*34,9+rand()*17,rand()*.8,0,Math.PI*1.7);g.stroke();}
+   const veil=g.createLinearGradient(0,300,0,600);veil.addColorStop(0,'rgba(255,250,220,.14)');veil.addColorStop(1,'rgba(75,37,22,.22)');g.fillStyle=veil;g.fillRect(0,300,400,300);
+  } else {
+   // Textura genérica de segurança para outros corpos rochosos.
+   g.fillStyle='rgba(10,8,8,.12)';g.fillRect(0,285,400,315);
+   for(let n=0;n<24;n++){const xx=rand()*400,yy=320+rand()*280,rr=4+rand()*17;g.fillStyle='rgba(20,12,10,.18)';g.beginPath();g.ellipse(xx,yy,rr,rr*.42,0,0,Math.PI*2);g.fill();g.strokeStyle='rgba(255,235,190,.18)';g.lineWidth=2;g.beginPath();g.ellipse(xx-2,yy-2,rr*.8,rr*.3,0,Math.PI,Math.PI*2);g.stroke();}
   }
   return bg;
-});
-
-function desenharChegadaPlaneta() {
-  const idx = planetasChefes.indexOf(chefeAtual);
-  ctx.drawImage(fundosPlanetas[Math.max(0, idx)], 0, 0);
-  ctx.fillStyle = "rgba(0,0,0,.15)";
-  ctx.fillRect(0, 0, 400, 600);
+ });
 }
-
-function desenharPlanetaChefe() {
-  ctx.save();
-  ctx.translate(200, 82);
-  const cor = chefeAtual.detalhe;
-  ctx.shadowColor = cor; ctx.shadowBlur = 24;
-  const grad = ctx.createRadialGradient(-13, -14, 3, 0, 0, 42);
-  grad.addColorStop(0, "#ffffff");
-  grad.addColorStop(.22, cor);
-  grad.addColorStop(1, chefeAtual.solo);
-  ctx.fillStyle = grad;
-  ctx.beginPath(); ctx.arc(0, 0, 37, 0, Math.PI * 2); ctx.fill();
-  if (chefeAtual.nome === "Saturno") {
-    ctx.shadowBlur = 0; ctx.strokeStyle = "#f1d69a"; ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.ellipse(0, 0, 59, 15, -.22, 0, Math.PI * 2); ctx.stroke();
+const fundosPlanetas=criarFundosPlanetas();
+function desenharChegadaPlaneta(){const idx=planetasChefes.indexOf(chefeAtual);ctx.drawImage(fundosPlanetas[Math.max(0,idx)],0,0);ctx.fillStyle='rgba(0,0,0,.15)';ctx.fillRect(0,0,400,600);}
+function desenharNave(cx,cy){
+ ctx.save();ctx.translate(cx,cy);const acelerando=introChefe>0;
+ if(acelerando){ctx.strokeStyle='rgba(190,230,255,.8)';ctx.lineWidth=2;for(let k=0;k<5;k++){const sx=-26+k*13;ctx.beginPath();ctx.moveTo(sx,-12);ctx.lineTo(sx,-32-Math.random()*18);ctx.stroke();}}
+ const chama=ctx.createLinearGradient(0,12,0,acelerando?65:37);chama.addColorStop(0,'#fff7ad');chama.addColorStop(.45,'#38d9ff');chama.addColorStop(1,'rgba(56,130,255,0)');ctx.fillStyle=chama;ctx.beginPath();ctx.moveTo(-10,10);ctx.lineTo(-4,acelerando?62:34);ctx.lineTo(0,acelerando?45:23);ctx.lineTo(5,acelerando?64:35);ctx.lineTo(11,10);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#536b9e';ctx.strokeStyle='#b9d9ff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-10,-5);ctx.lineTo(-38,17);ctx.lineTo(-31,20);ctx.lineTo(-13,15);ctx.lineTo(13,15);ctx.lineTo(31,20);ctx.lineTo(38,17);ctx.lineTo(10,-5);ctx.closePath();ctx.fill();ctx.stroke();
+ const metal=ctx.createLinearGradient(-18,0,18,0);metal.addColorStop(0,'#6d83b5');metal.addColorStop(.45,'#f0f6ff');metal.addColorStop(1,'#7189c0');ctx.fillStyle=metal;ctx.strokeStyle='#d9edff';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(0,-35);ctx.quadraticCurveTo(13,-18,17,7);ctx.lineTo(12,20);ctx.lineTo(-12,20);ctx.lineTo(-17,7);ctx.quadraticCurveTo(-13,-18,0,-35);ctx.closePath();ctx.fill();ctx.stroke();
+ const vidro=ctx.createLinearGradient(-8,-22,8,2);vidro.addColorStop(0,'#e5ffff');vidro.addColorStop(.45,'#42c9f5');vidro.addColorStop(1,'#14518c');ctx.fillStyle=vidro;ctx.beginPath();ctx.ellipse(0,-10,7.5,13,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d7faff';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#ffdf75';ctx.fillRect(-30,12,7,3);ctx.fillRect(23,12,7,3);ctx.fillStyle='#5df2ff';ctx.fillRect(-8,17,16,3);ctx.restore();
+}
+function desenharPlanetaChefe(){
+ const nome=chefeAtual.nome;ctx.save();ctx.translate(chefeX,82);
+ // Anéis com inclinação e espessura diferentes, inspirados nos anéis reais.
+ const aneis={Júpiter:{rx:51,ry:10,ang:-.18,w:3,cor:'#d9c4a0'},Saturno:{rx:68,ry:20,ang:-.28,w:9,cor:'#e9d4a0'},Urano:{rx:59,ry:10,ang:1.28,w:5,cor:'#b9e8e5'},Netuno:{rx:55,ry:12,ang:-.12,w:3,cor:'#8da9ed'}};
+ const a=aneis[nome];
+ if(a){ctx.save();ctx.rotate(a.ang);ctx.strokeStyle=a.cor;ctx.globalAlpha=.82;ctx.lineWidth=a.w;ctx.beginPath();ctx.ellipse(0,0,a.rx,a.ry,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=.45;ctx.lineWidth=Math.max(1,a.w*.35);ctx.beginPath();ctx.ellipse(0,0,a.rx-5,Math.max(3,a.ry-4),0,0,Math.PI*2);ctx.stroke();ctx.restore();}
+ const r=37;ctx.save();ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.clip();
+ const base={Terra:'#176ca9',Júpiter:'#c58b62',Saturno:'#d7bd86',Urano:'#8ed6dc',Netuno:'#2855b8',Sol:'#ff9e22'}[nome]||chefeAtual.solo;
+ const grad=ctx.createRadialGradient(-13,-14,2,0,0,48);grad.addColorStop(0,'#fff3d2');grad.addColorStop(.25,base);grad.addColorStop(1,'#171b3c');ctx.fillStyle=grad;ctx.fillRect(-40,-40,80,80);
+ if(nome==='Mercúrio'){
+  // Crateras em vários tamanhos, com bordas iluminadas e centros escuros.
+  const crateras=[[-22,-18,8],[8,-22,6],[23,-2,9],[-13,12,11],[10,23,5],[-1,-2,5],[-29,3,4]];
+  for(const [cx,cy,rr] of crateras){
+   ctx.fillStyle='rgba(27,29,31,.48)';ctx.beginPath();ctx.ellipse(cx+1,cy+2,rr,rr*.72,-.18,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='rgba(235,224,207,.62)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(cx-1,cy-1,rr*.92,rr*.66,-.18,Math.PI*1.05,Math.PI*1.95);ctx.stroke();
+   ctx.fillStyle='rgba(83,82,80,.25)';ctx.beginPath();ctx.ellipse(cx,cy+1,rr*.5,rr*.28,-.18,0,Math.PI*2);ctx.fill();
   }
-  if (chefeAtual.nome === "Sol") {
-    ctx.shadowColor = "#ffb52e"; ctx.shadowBlur = 38;
-    ctx.strokeStyle = "#ffd45c"; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(0, 0, 49, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle='rgba(245,235,220,.18)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(-7,3,31,21,-.25,.1,5.8);ctx.stroke();
+ } else if(nome==='Marte'){
+  // Regiões avermelhadas, vale profundo e calota polar clara.
+  ctx.fillStyle='rgba(105,38,28,.42)';ctx.beginPath();ctx.moveTo(-38,-4);ctx.quadraticCurveTo(-22,-24,-5,-13);ctx.quadraticCurveTo(10,-4,2,8);ctx.quadraticCurveTo(-12,20,-28,12);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(242,151,101,.48)';ctx.beginPath();ctx.ellipse(17,-10,19,9,-.55,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#6d3029';ctx.globalAlpha=.72;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-26,5);ctx.bezierCurveTo(-12,-1,-8,14,4,7);ctx.bezierCurveTo(15,1,19,12,31,3);ctx.stroke();ctx.globalAlpha=1;
+  ctx.fillStyle='rgba(255,229,194,.88)';ctx.beginPath();ctx.ellipse(0,-32,22,6,-.08,0,Math.PI*2);ctx.fill();
+  for(const [cx,cy,rr] of [[-18,19,5],[18,18,4],[-4,-5,3]]){ctx.fillStyle='rgba(77,32,27,.38)';ctx.beginPath();ctx.ellipse(cx,cy,rr,rr*.55,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(255,190,145,.45)';ctx.lineWidth=1.5;ctx.stroke();}
+ } else if(nome==='Vênus'){
+  // Camadas de nuvens douradas e redemoinhos sob a atmosfera espessa.
+  const nuvens=['rgba(255,239,190,.78)','rgba(190,117,54,.38)','rgba(255,220,151,.68)','rgba(232,174,96,.55)'];
+  for(let k=0;k<7;k++){ctx.strokeStyle=nuvens[k%nuvens.length];ctx.lineWidth=4+(k%3)*2;ctx.beginPath();ctx.moveTo(-43,-27+k*9);ctx.bezierCurveTo(-20,-38+k*9,3,-13+k*9,43,-25+k*9);ctx.stroke();}
+  ctx.save();ctx.translate(13,-4);ctx.rotate(-.35);ctx.strokeStyle='rgba(255,246,211,.7)';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,0,15,8,0,.25,5.7);ctx.stroke();ctx.strokeStyle='rgba(143,87,46,.3)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,9,4,0,.3,5.4);ctx.stroke();ctx.restore();
+  ctx.fillStyle='rgba(255,249,219,.32)';ctx.beginPath();ctx.ellipse(-17,-22,17,5,.28,0,Math.PI*2);ctx.fill();
+ } else if(nome==='Terra'){
+  // Continentes reconhecíveis sobre os oceanos.
+  ctx.fillStyle='#3da85d';ctx.beginPath();ctx.moveTo(-29,-18);ctx.lineTo(-17,-29);ctx.lineTo(-5,-25);ctx.lineTo(-2,-13);ctx.lineTo(-12,-5);ctx.lineTo(-14,8);ctx.lineTo(-25,13);ctx.lineTo(-31,2);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(2,-27);ctx.lineTo(19,-23);ctx.lineTo(30,-11);ctx.lineTo(23,-2);ctx.lineTo(13,1);ctx.lineTo(9,15);ctx.lineTo(-1,23);ctx.lineTo(-8,12);ctx.lineTo(-3,0);ctx.lineTo(-10,-10);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.ellipse(21,23,8,5,-.4,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(190,240,255,.8)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,35,-2.5,2.4);ctx.stroke();
+ } else if(nome==='Júpiter'){
+  const faixas=['#e6c49a','#a95f43','#f0d3a7','#bd7955','#e8bd91','#96543e','#f0d0a0'];
+  for(let k=0;k<faixas.length;k++){ctx.fillStyle=faixas[k];ctx.globalAlpha=.95;ctx.fillRect(-40,-34+k*10,80,7);}
+  ctx.globalAlpha=1;ctx.fillStyle='#b94e36';ctx.beginPath();ctx.ellipse(13,9,10,6,-.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#e49a70';ctx.lineWidth=2;ctx.stroke();
+ } else if(nome==='Saturno'||nome==='Urano'||nome==='Netuno'){
+  const c=nome==='Saturno'?['#f0dfb7','#c5a36d','#e8d5a5']:nome==='Urano'?['#b9eeee','#7bcbd2','#d9f5ec']:['#4e7fe0','#2446a8','#6793ef'];
+  for(let k=0;k<5;k++){ctx.fillStyle=c[k%c.length];ctx.globalAlpha=.65;ctx.fillRect(-40,-30+k*13,80,8);}ctx.globalAlpha=1;
+ } else if(nome==='Sol'){
+  // Granulação da fotosfera: pequenas células brilhantes e turbulentas.
+  for(let k=0;k<34;k++){
+   const ang=k*2.399, dist=5+(k%7)*4.2, rr=1.5+(k%4)*.8;
+   ctx.fillStyle=k%3?'rgba(255,220,91,.34)':'rgba(255,248,177,.62)';
+   ctx.beginPath();ctx.ellipse(Math.cos(ang)*dist,Math.sin(ang)*dist,rr*1.5,rr,.45,0,Math.PI*2);ctx.fill();
   }
+  // Manchas solares escuras, com penumbra alaranjada.
+  for(const [sx,sy,rx,ry] of [[-17,-9,6,4],[15,-17,4,3],[18,15,7,4],[-8,22,3,2]]){
+   ctx.fillStyle='rgba(255,185,55,.55)';ctx.beginPath();ctx.ellipse(sx,sy,rx+3,ry+2,-.3,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='rgba(151,48,12,.78)';ctx.beginPath();ctx.ellipse(sx,sy,rx,ry,-.3,0,Math.PI*2);ctx.fill();
+  }
+  // Filamentos curvos simulando enormes tempestades de plasma.
+  for(let k=0;k<5;k++){
+   ctx.strokeStyle=k%2?'rgba(255,105,20,.7)':'rgba(255,245,145,.8)';ctx.lineWidth=1.8+(k%2);
+   ctx.beginPath();ctx.moveTo(-36,-19+k*9);ctx.bezierCurveTo(-15,-31+k*8,8,-3+k*8,36,-18+k*9);ctx.stroke();
+  }
+ }
+ ctx.restore();
+ if(a){ctx.save();ctx.rotate(a.ang);ctx.strokeStyle=a.cor;ctx.globalAlpha=.95;ctx.lineWidth=a.w;ctx.beginPath();ctx.ellipse(0,0,a.rx,a.ry,0,Math.PI,Math.PI*2);ctx.stroke();ctx.restore();}
+ if(nome==='Sol'){
+  // Coroa solar irregular e proeminências de plasma ao redor do chefe.
+  ctx.save();ctx.shadowColor='#ff8a18';ctx.shadowBlur=28;
+  for(let k=0;k<18;k++){const ang=k*Math.PI/9, inner=43+(k%3)*2, outer=53+(k%4)*4;ctx.strokeStyle=k%2?'rgba(255,112,24,.9)':'rgba(255,224,91,.95)';ctx.lineWidth=k%3===0?4:2.5;ctx.beginPath();ctx.moveTo(Math.cos(ang)*inner,Math.sin(ang)*inner);ctx.quadraticCurveTo(Math.cos(ang+.12)*outer*1.08,Math.sin(ang+.12)*outer*1.08,Math.cos(ang)*outer,Math.sin(ang)*outer);ctx.stroke();}
+  // Arcos de plasma em forma de laço, como tempestades solares.
+  for(let k=0;k<3;k++){const yy=-24+k*24;ctx.strokeStyle=k===1?'#fff0a0':'#ff7b22';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-19,yy);ctx.bezierCurveTo(-24,yy-28,22,yy-28,18,yy+1);ctx.stroke();}
   ctx.restore();
+ }
+ ctx.restore();
 }
 
-function desenhar() {
-  ctx.clearRect(0, 0, c.width, c.height);
-  if (estado === "menu") {
-    texto("⭐ PEGA-ESTRELAS", 200, 190, 31);
-    texto("Pegue estrelas e fuja dos meteoros", 200, 235, 15);
-    ctx.fillStyle = "#2476d8"; ctx.fillRect(105, 285, 190, 55);
-    texto("JOGAR", 200, 320, 23);
-    ctx.fillStyle = "#6844a8"; ctx.fillRect(105, 365, 190, 55);
-    texto("TABELA DE LÍDERES", 200, 399, 17);
-    texto("Recorde: " + recorde, 200, 475, 18);
-    return;
-  }
-  if (estado === "lideres") {
-    texto("🏆 TABELA DE LÍDERES", 200, 75, 25);
-    texto("Até 100 jogadores", 200, 105, 14);
-    texto("POS.       NOME                 PONTOS", 200, 145, 14);
-    const inicio = paginaLideres * 10;
-    for (let i = 0; i < 10; i++) {
-      const lugar = inicio + i;
-      const registro = lideres[lugar];
-      const yy = 180 + i * 29;
-      if (registro) {
-        ctx.fillStyle = i % 2 ? "rgba(255,255,255,.06)" : "rgba(80,120,220,.18)";
-        ctx.fillRect(28, yy - 19, 344, 25);
-        texto(String(lugar + 1), 48, yy, 15, "left");
-        texto(registro.nome.slice(0, 18), 105, yy, 15, "left");
-        texto(String(registro.pontos), 350, yy, 15, "right");
-      }
-    }
-    texto(`Página ${paginaLideres + 1} / 10`, 200, 500, 15);
-    ctx.fillStyle = "#4168b8"; ctx.fillRect(25, 515, 95, 42);
-    texto("ANTERIOR", 72, 542, 13);
-    ctx.fillStyle = "#4168b8"; ctx.fillRect(145, 515, 110, 42);
-    texto("PRÓXIMA", 200, 542, 13);
-    ctx.fillStyle = "#6844a8"; ctx.fillRect(280, 515, 95, 42);
-    texto("VOLTAR", 327, 542, 13);
-    return;
-  }
+function atualizar(dt){
+ if(!chefeAtivo&&pontos>=proximoChefe){chefeAtivo=true;chefeAtual=planetasChefes[Math.min(nivelChefe,planetasChefes.length-1)];chefeHPMax=100+nivelChefe*50;chefeHP=chefeHPMax;nivelChefe++;proximoChefe+=30;introChefe=2.4;itens=[];meteorosChefe=[];tempoAtaqueChefe=.6;chefeX=200;}
+ introChefe=Math.max(0,introChefe-dt);tempoTiro=Math.max(0,tempoTiro-dt);
+ const velocidadeNave=introChefe>0?380:190;
+ if(keys.ArrowLeft||keys.a)x-=velocidadeNave*dt;if(keys.ArrowRight||keys.d)x+=velocidadeNave*dt;x=Math.max(35,Math.min(365,x));
+ if(chefeAtivo){chefeX+=chefeDirecao*(45+nivelChefe*3)*dt;if(chefeX>270){chefeX=270;chefeDirecao=-1;}if(chefeX<130){chefeX=130;chefeDirecao=1;}}
+ if((keys.z||keys[' '])&&chefeAtivo&&tempoTiro<=0){tirosJogador.push({x,y:525,tipo:['🔥','💎','⚡','🔹'][Math.floor(Math.random()*4)],v:390});tempoTiro=.28;}
+ tempoItem-=dt;
+ if(tempoItem<=0){if(!chefeAtivo){const r=Math.random(),cadente=r<.075,arcoiris=!cadente&&r<.17,bomba=!cadente&&!arcoiris&&r<.43;const base=150+pontos*4+Math.random()*60;itens.push({x:20+Math.random()*360,y:-25,bomba,arcoiris,cadente,v:base*.5});}tempoItem=chefeAtivo?.55:Math.max(.35,.9-pontos*.012);}
+ for(const i of itens){i.y+=i.v*dt;if(i.y>520&&i.y<580&&Math.abs(i.x-x)<34){i.fora=true;if(i.bomba){vidas--;}else{pontos+=i.cadente?10:i.arcoiris?3:1;}}else if(i.y>620){i.fora=true;}}
+ itens=itens.filter(i=>!i.fora);
+ for(const t of tirosJogador){t.y-=t.v*dt;if(!t.fora&&chefeAtivo&&Math.abs(t.x-chefeX)<44&&t.y<125){t.fora=true;chefeHP=Math.max(0,chefeHP-5);if(chefeHP===0){chefeAtivo=false;meteorosChefe=[];tirosJogador=[];itens=[];tempoItem=.25;}}else if(t.y< -20)t.fora=true;}
+ tirosJogador=tirosJogador.filter(t=>!t.fora);
+ if(chefeAtivo){tempoAtaqueChefe-=dt;if(tempoAtaqueChefe<=0){meteorosChefe.push({x:35+Math.random()*330,y:112,v:230+Math.random()*70,fogo:chefeAtual.nome==='Sol'});tempoAtaqueChefe=Math.max(.48,1.05-(pontos-30)*.004);}}
+ for(const m of meteorosChefe){m.y+=m.v*dt;if(!m.fora&&m.y>=520&&m.y<=575&&Math.abs(m.x-x)<34){m.fora=true;vidas--;}else if(m.y>620)m.fora=true;}
+ meteorosChefe=meteorosChefe.filter(m=>!m.fora);if(vidas<=0){vidas=0;fim();}
+}
+function desenhar(){
+ ctx.clearRect(0,0,400,600);
+ if(estado==='menu'){const bg=ctx.createLinearGradient(0,0,0,600);bg.addColorStop(0,'#141b41');bg.addColorStop(1,'#3a2a6b');ctx.fillStyle=bg;ctx.fillRect(0,0,400,600);texto('⭐ PEGA-ESTRELAS',200,180,31);texto('Pegue estrelas e derrote os planetas',200,225,15);ctx.fillStyle='#2476d8';ctx.fillRect(90,280,220,58);texto(usuario?'JOGAR':'ENTRE NA CONTA',200,316,19);ctx.fillStyle='#6844a8';ctx.fillRect(90,365,220,55);texto('RANKING ONLINE',200,399,18);texto('Recorde local: '+recorde,200,485,17);if(usuario)texto('Jogador: '+usuario,200,525,15,'center','#9beaff');else texto('Crie uma conta no painel ao lado',200,525,13);return;}
+ if(estado==='lideres'){ctx.fillStyle='#101a3b';ctx.fillRect(0,0,400,600);texto('🏆 RANKING GLOBAL',200,70,26);texto('POS.  NOME  PONTOS',200,120,15);for(let i=0;i<10;i++){const r=lideres[paginaLideres*10+i],yy=165+i*31;if(r){ctx.fillStyle=i%2?'rgba(255,255,255,.05)':'rgba(80,120,220,.2)';ctx.fillRect(28,yy-19,344,25);texto(String(paginaLideres*10+i+1),48,yy,14,'left');texto(String(r.nome||'Jogador').slice(0,18),105,yy,14,'left');texto(String(r.pontuacao??r.pontos??0),350,yy,14,'right');}}texto(`Página ${paginaLideres+1} / 10`,200,500,14);ctx.fillStyle='#4168b8';ctx.fillRect(25,515,95,42);texto('VOLTAR',72,542,13);ctx.fillRect(145,515,110,42);texto('PRÓXIMA',200,542,13);ctx.fillStyle='#6844a8';ctx.fillRect(280,515,95,42);texto('MENU',327,542,13);return;}
+ if(chefeAtivo)desenharChegadaPlaneta();else{const bg=ctx.createLinearGradient(0,0,0,600);bg.addColorStop(0,'#141b41');bg.addColorStop(1,'#3a2a6b');ctx.fillStyle=bg;ctx.fillRect(0,0,400,600);}
+ for(const i of itens){if(i.arcoiris){const cores=['#ff4040','#ff9d32','#ffe34d','#55e66b','#42cfff','#a66bff'];ctx.save();ctx.globalAlpha=.85;for(let n=0;n<6;n++){ctx.fillStyle=cores[n];ctx.beginPath();ctx.arc(i.x+Math.sin((i.y+n*7)*.045)*(5+n*2),i.y-13-n*7,3.5-n*.25,0,Math.PI*2);ctx.fill();}ctx.shadowColor='#fff08a';ctx.shadowBlur=18;ctx.font='29px sans-serif';ctx.textAlign='center';ctx.fillText('🌟',i.x,i.y+10);ctx.restore();}else if(i.cadente){ctx.save();ctx.strokeStyle='#ffe98a';ctx.lineWidth=4;ctx.shadowColor='#fff2a8';ctx.shadowBlur=16;ctx.beginPath();ctx.moveTo(i.x,i.y-34);ctx.lineTo(i.x,i.y+2);ctx.stroke();ctx.font='26px sans-serif';ctx.textAlign='center';ctx.fillText('🌠',i.x,i.y+12);ctx.restore();}else texto(i.bomba?'💣':'⭐',i.x,i.y+10,28);}
+ if(chefeAtivo){desenharPlanetaChefe();texto('CHEFE: '+chefeAtual.nome.toUpperCase(),200,137,17);for(const m of meteorosChefe){ctx.save();ctx.font='30px sans-serif';ctx.textAlign='center';ctx.shadowColor='#ff6b35';ctx.shadowBlur=14;if(m.fogo){ctx.fillStyle='#ff4b12';ctx.beginPath();ctx.moveTo(m.x,m.y-18);ctx.quadraticCurveTo(m.x+16,m.y-2,m.x,m.y+17);ctx.quadraticCurveTo(m.x-15,m.y-2,m.x,m.y-18);ctx.fill();ctx.fillStyle='#ffd34d';ctx.beginPath();ctx.ellipse(m.x,m.y+1,5,11,0,0,Math.PI*2);ctx.fill();}else{ctx.fillText('☄️',m.x,m.y);}ctx.restore();}ctx.fillStyle='#351b45';ctx.fillRect(105,148,190,14);ctx.fillStyle=chefeHP>chefeHPMax*.35?'#45e07b':'#ff5757';ctx.fillRect(105,148,190*chefeHP/chefeHPMax,14);ctx.strokeStyle='#fff';ctx.strokeRect(105,148,190,14);texto(`HP: ${chefeHP}/${chefeHPMax}`,200,181,14);if(introChefe>0)texto('A NAVE ACELEROU!',200,230,18);}
+ for(const t of tirosJogador){ctx.save();ctx.strokeStyle='rgba(110,235,255,.75)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(t.x,t.y+5);ctx.lineTo(t.x,t.y+28);ctx.stroke();ctx.font='25px sans-serif';ctx.textAlign='center';ctx.shadowColor='#66eaff';ctx.shadowBlur=12;ctx.fillText(t.tipo,t.x,t.y);ctx.restore();}
+ desenharNave(x,558);texto('Pontos: '+pontos,15,32,20,'left');texto('❤️'.repeat(vidas),385,32,20,'right');if(chefeAtivo)texto('Z ou Espaço: lançar meteoro (5 de dano)',200,255,13);
+ if(estado==='fim'){ctx.fillStyle='rgba(0,0,0,.68)';ctx.fillRect(0,0,400,600);texto('Fim de jogo!',200,240,36);texto(`Pontos: ${pontos} | Recorde: ${recorde}`,200,290,19);texto(statusEnvioPontuacao.slice(0,48),200,335,12);ctx.fillStyle='#6844a8';ctx.fillRect(95,390,210,52);texto('VOLTAR AO MENU',200,423,17);}
+}
+function loop(agora){const dt=Math.min((agora-anterior)/1000,.05);anterior=agora;if(estado==='jogando')atualizar(dt);desenhar();requestAnimationFrame(loop);}
+function moverPointer(e){const r=canvas.getBoundingClientRect();x=(e.clientX-r.left)*canvas.width/r.width;x=Math.max(35,Math.min(365,x));}
+canvas.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect(),px=(e.clientX-r.left)*canvas.width/r.width,py=(e.clientY-r.top)*canvas.height/r.height;if(estado==='menu'){if(py>=270&&py<=345)iniciar();else if(py>=355&&py<=430)abrirRanking();}else if(estado==='lideres'){if(py>=510&&py<=565){if(px<130)estado='menu';else if(px>=135&&px<265)paginaLideres=Math.min(9,paginaLideres+1);else estado='menu';}}else if(estado==='fim'){if(py>=380&&py<=455)estado='menu';else estado='menu';}else moverPointer(e);});
+canvas.addEventListener('pointermove',e=>{if(estado==='jogando')moverPointer(e);});
+addEventListener('keydown',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=true;if(k===' '){if(estado==='menu'&&!e.repeat)iniciar();if(estado==='fim'&&!e.repeat)estado='menu';if(estado==='lideres'&&!e.repeat)estado='menu';}if(k==='Enter'&&estado==='menu')iniciar();});
+addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false;});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 
-  if (chefeAtivo) desenharChegadaPlaneta();
-  else {
-    const espaco = ctx.createLinearGradient(0, 0, 0, 600);
-    espaco.addColorStop(0, "#141b41"); espaco.addColorStop(1, "#3a2a6b");
-    ctx.fillStyle = espaco; ctx.fillRect(0, 0, 400, 600);
-  }
-
-  for (const i of itens) {
-    if (i.arcoiris) {
-      const cores = ["#ff4040", "#ff9d32", "#ffe34d", "#55e66b", "#42cfff", "#a66bff"];
-      ctx.save();
-      ctx.globalAlpha = 0.85;
-      for (let n = 0; n < 6; n++) {
-        ctx.fillStyle = cores[n];
-        ctx.beginPath();
-        ctx.arc(i.x + Math.sin((i.y + n * 7) * 0.045) * (5 + n * 2),
-                i.y - 13 - n * 7, 3.5 - n * 0.25, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.shadowColor = "#fff08a";
-      ctx.shadowBlur = 18;
-      ctx.font = "29px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("🌟", i.x, i.y + 10);
-      ctx.restore();
-    } else {
-      texto(i.bomba ? "💣" : "⭐", i.x, i.y + 10, 28);
-    }
-  }
-
-  if (chefeAtivo) {
-    desenharPlanetaChefe();
-    texto("CHEFE: " + chefeAtual.nome.toUpperCase(), 200, 137, 17);
-    for (const m of meteorosChefe) {
-      ctx.save(); ctx.font = "30px sans-serif"; ctx.textAlign = "center";
-      ctx.shadowColor = "#ff6b35"; ctx.shadowBlur = 14;
-      ctx.fillText("☄️", m.x, m.y); ctx.restore();
-    }
-    ctx.fillStyle = "#351b45"; ctx.fillRect(105, 148, 190, 14);
-    ctx.fillStyle = chefeHP > chefeHPMax * .35 ? "#45e07b" : "#ff5757";
-    ctx.fillRect(105, 148, 190 * chefeHP / chefeHPMax, 14);
-    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.strokeRect(105, 148, 190, 14);
-    texto(`HP: ${chefeHP}/${chefeHPMax}`, 200, 181, 14);
-    if (introChefe > 0) texto("A NAVE ACELEROU!", 200, 230, 18);
-  }
-  // Meteoros lançados pela nave.
-  for (const t of tirosJogador) {
-    ctx.save(); ctx.font = "25px sans-serif"; ctx.textAlign = "center";
-    ctx.shadowColor = "#66eaff"; ctx.shadowBlur = 12;
-    ctx.fillText(t.tipo, t.x, t.y); ctx.restore();
-  }
-
-  desenharNave(x, 558);
-
-  texto("Pontos: " + pontos, 15, 32, 20, "left");
-  texto("❤️".repeat(vidas), 385, 32, 20, "right");
-  if (chefeAtivo && !chefeDerrotado) texto("Z: lançar meteoro (5 de dano)", 200, 255, 13);
-
-  if (estado === "fim") {
-    ctx.fillStyle = "rgba(0,0,0,.65)";
-    ctx.fillRect(0, 0, c.width, c.height);
-    texto("Fim de jogo!", 200, 240, 36);
-    texto(`Pontos: ${pontos}  |  Recorde: ${recorde}`, 200, 290, 20);
-    texto("Toque ou aperte Espaço", 200, 340, 20);
-    ctx.fillStyle = "#6844a8"; ctx.fillRect(105, 390, 190, 50);
-    texto("MENU", 200, 422, 21);
+async function abrirRanking(){
+  estado='lideres'; paginaLideres=0;
+  const status=document.getElementById('statusRanking'); status.textContent='Carregando ranking...';
+  try {
+    lideres=await buscarRanking();
+    status.textContent=lideres.length ? `Ranking atualizado: ${lideres.length} jogadores.` : 'A tabela está conectada, mas ainda não há pontuações salvas.';
+    mostrarListaRanking();
+  } catch(err) {
+    status.textContent='Falha no ranking: '+err.message;
+    lideres=[]; mostrarListaRanking();
   }
 }
-
-function loop(agora) {
-  const dt = Math.min((agora - anterior) / 1000, 0.05);
-  anterior = agora;
-  if (estado === "jogando") atualizar(dt);
-  desenhar();
-  requestAnimationFrame(loop);
+function mostrarListaRanking(){
+  const ol=document.getElementById('listaRanking'); ol.innerHTML='';
+  lideres.slice(0,10).forEach((r,i)=>{const li=document.createElement('li');li.textContent=`${i+1}º — ${r.nome} — ${r.pontuacao} pontos`;ol.appendChild(li);});
+  if(!lideres.length){const li=document.createElement('li');li.textContent='Nenhum resultado disponível. Use Atualizar ranking para tentar novamente.';ol.appendChild(li);}
 }
-
-function mover(e) {
-  const r = c.getBoundingClientRect();
-  x = (e.clientX - r.left) * c.width / r.width;
-}
-
-addEventListener("keydown", e => {
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  teclas[k] = true;
-  if (k === " ") {
-    e.preventDefault();
-    if (!e.repeat && (estado === "menu" || estado === "fim")) iniciar();
-    else if (!e.repeat && estado === "lideres") estado = "menu";
-  }
-});
-addEventListener("keyup", e => {
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  teclas[k] = false;
-});
-addEventListener("blur", () => {
-  for (const k in teclas) teclas[k] = false;
-});
-c.addEventListener("pointerdown", e => {
-  const r = c.getBoundingClientRect();
-  const px = (e.clientX - r.left) * c.width / r.width;
-  const py = (e.clientY - r.top) * c.height / r.height;
-  if (estado === "menu") {
-    if (py >= 280 && py <= 345) iniciar();
-    else if (py >= 360 && py <= 425) estado = "lideres";
-  } else if (estado === "lideres") {
-    if (py >= 510 && py <= 565) {
-      if (px < 130 && paginaLideres > 0) paginaLideres--;
-      else if (px >= 135 && px < 265 && paginaLideres < 9) paginaLideres++;
-      else if (px >= 270) estado = "menu";
-    }
-  } else if (estado === "fim") {
-    if (py >= 380 && py <= 450) estado = "menu";
-    else iniciar();
-  } else { mover(e); if (estado === "jogando" && chefeAtivo && !chefeDerrotado && tempoTiro <= 0) {
-    const tipos = ["🔥", "💎", "☄️", "⚡"];
-    tirosJogador.push({x, y: 525, tipo: tipos[Math.floor(Math.random() * tipos.length)], v: 390});
-    tempoTiro = 0.28;
-  } }
-});
-c.addEventListener("pointermove", e => {
-  if (estado === "jogando") mover(e);
-});
-
+document.getElementById('jogar').addEventListener('click',iniciar);
+document.getElementById('verRanking').addEventListener('click',abrirRanking);
+document.getElementById('atualizarRanking').addEventListener('click',abrirRanking);
 requestAnimationFrame(loop);
 </script>
 </body>
